@@ -118,6 +118,16 @@ Every event records the backend user that created it in `owner_be_user`, set aut
 the create datamap is kept only for publishers and administrators. This is the field
 `view_all_events` scopes against.
 
+### Page operations
+
+The workflow guard checks event and appointment records, not pages. Deleting the page or folder
+that stores events is decided by TYPO3's own permissions alone: *Delete page* on it and every
+subpage, plus write access in *Table permissions* (`tables_modify`) for each table with records
+on them. The contained events and appointments are deleted with the page, whatever their status.
+Moving the page is not checked by the guard either; it takes the events along unchanged.
+
+Don't grant *Delete page* on event storage folders to groups without `publish_live_events`.
+
 ### Creating records in the calendar module
 
 A selection in the calendar, or the *New Event* / *New Event Appointment* button, opens a modal

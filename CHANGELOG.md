@@ -101,6 +101,10 @@ All notable changes to this extension are documented here. The format follows
   project for record types without a status. See
   [Extending](Documentation/Extending.md#custom-event-record-types).
 
+- Documented that deleting an event storage page follows TYPO3's page and table permissions,
+  not the event workflow, and deletes live events with it. See
+  [Access Control](Documentation/AccessControl.md#page-operations).
+
 ### Fixed
 
 - **Security: the event workflow permissions are enforced server-side** (#100). Until now only
