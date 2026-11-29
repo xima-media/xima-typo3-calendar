@@ -53,7 +53,8 @@ administrator with their own access layer and are not affected. Regular TYPO3 pe
 for their owner; there is no lock during review.
 
 - Only publishers take an event offline, so a published event cannot disappear from the website
-  without a publisher noticing. Editors ask a publisher to move it back to draft.
+  without a publisher noticing, except with its page, see [Page operations](#page-operations).
+  Editors ask a publisher to move it back to draft.
 - Rejecting is a review decision, so an editor cannot reject other people's submissions. A
   rejected owner moves their event back to draft or review.
 - Editors change the status of their own events only, so nobody moves a colleague's work
@@ -73,8 +74,9 @@ for their owner; there is no lock during review.
 | Write events the user cannot see | ✗ | ✓ |
 
 - Live content changes only through publishers, so a published event cannot be changed or taken
-  down unreviewed through any DataHandler path. Editors copy the event, edit the copy and submit
-  it for review, or ask a publisher.
+  down unreviewed through any record operation in DataHandler; deleting its page is a page
+  operation, see [Page operations](#page-operations). Editors copy the event, edit the copy and
+  submit it for review, or ask a publisher.
 - Copies start as the copying user's draft, so copying a live event does not publish an
   unreviewed duplicate under someone else's name.
 - Editors cannot assign or take over events, so ownership (and with it the transitions and the
@@ -124,6 +126,7 @@ The workflow guard checks event and appointment records, not pages. Deleting the
 that stores events is decided by TYPO3's own permissions alone: *Delete page* on it and every
 subpage, plus write access in *Table permissions* (`tables_modify`) for each table with records
 on them. The contained events and appointments are deleted with the page, whatever their status.
+Only events with `editlock` set are skipped for non-admins and stay behind on the deleted page.
 Moving the page is not checked by the guard either; it takes the events along unchanged.
 
 Don't grant *Delete page* on event storage folders to groups without `publish_live_events`.
