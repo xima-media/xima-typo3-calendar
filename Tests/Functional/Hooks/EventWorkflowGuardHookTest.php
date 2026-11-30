@@ -353,6 +353,25 @@ final class EventWorkflowGuardHookTest extends AbstractCalendarFunctionalTestCas
         self::assertSame('Moved to noon', $this->appointmentField(self::OWN_LIVE_APPOINTMENT, 'title'));
     }
 
+    /**
+     * Core may still skip a record after the guard looked at it, e.g. for a language the user
+     * lacks. Imports and scheduler tasks run later saves with the same hook instance.
+     */
+    #[Test]
+    public function aRecordSkippedByCoreDoesNotAffectALaterSave(): void
+    {
+        $this->givenFileReferencesOnOwnLiveAndOwnDraft();
+        $this->getConnectionPool()->getConnectionForTable('be_groups')->update('be_groups', ['allowed_languages' => '1'], ['uid' => 11]);
+        $this->setUpBackendUser(self::EDITOR);
+        $this->process([self::FILE_REFERENCE_TABLE => [1 => ['title' => 'Live image']]]);
+
+        $this->setUpBackendUser(self::ADMIN);
+        $dataHandler = $this->process([self::FILE_REFERENCE_TABLE => [1 => ['title' => 'Changed by an administrator']]]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertSame('Changed by an administrator', $this->fetchRawRecord(self::FILE_REFERENCE_TABLE, 1)['title']);
+    }
+
     #[Test]
     public function theGuardLeavesFileReferencesOfOtherTablesAlone(): void
     {

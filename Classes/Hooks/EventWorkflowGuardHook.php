@@ -93,6 +93,17 @@ class EventWorkflowGuardHook
             : [];
     }
 
+    /**
+     * The hook instance is shared by every DataHandler run of the request or CLI process, and
+     * DataHandler may still skip a flagged record, so its flag would never be consumed.
+     */
+    public function processDatamap_afterAllOperations(DataHandler $dataHandler): void
+    {
+        if ($dataHandler->isOuterMostInstance()) {
+            $this->readOnlyRecords = [];
+        }
+    }
+
     public function processCmdmap_beforeStart(DataHandler $dataHandler): void
     {
         foreach ([self::EVENT_TABLE, self::ENTRY_TABLE, self::FILE_REFERENCE_TABLE] as $table) {

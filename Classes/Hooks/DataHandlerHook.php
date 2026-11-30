@@ -72,6 +72,16 @@ class DataHandlerHook
     }
 
     /**
+     * The hook instance is shared by every DataHandler run of the request or CLI process.
+     */
+    public function processDatamap_afterAllOperations(DataHandler $dataHandler): void
+    {
+        if ($dataHandler->isOuterMostInstance()) {
+            $this->updatedEventStatus = false;
+        }
+    }
+
+    /**
      * Reads the stored status: the read-only form of a live event does not submit it, and a
      * status change in the same save resets the fields through $updatedEventStatus instead.
      */

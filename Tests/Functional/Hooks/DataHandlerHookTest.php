@@ -102,6 +102,26 @@ final class DataHandlerHookTest extends AbstractCalendarFunctionalTestCase
         }
     }
 
+    /**
+     * Imports and scheduler tasks run several saves in one process with the same hook instance.
+     */
+    #[Test]
+    public function aStatusChangeDoesNotAffectALaterSave(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/calendar.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/workflow-permissions.csv');
+
+        $this->process([self::TABLE_EVENT => [self::OWN_DRAFT => ['status' => EventStatus::REVIEW->value]]]);
+        $dataHandler = $this->process([
+            self::TABLE_EVENT => [self::FOREIGN_LIVE => ['appointments' => (string)self::FOREIGN_LIVE_APPOINTMENT]],
+            self::TABLE_ENTRY => [self::FOREIGN_LIVE_APPOINTMENT => ['end_date' => 1767232800]],
+        ]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertSame(EventStatus::REVIEW->value, (int)$this->fetchRawRecord(self::TABLE_EVENT, self::OWN_DRAFT)['status']);
+        self::assertSame(['end_date' => 1767229200], json_decode((string)$this->fetchRawRecord(self::TABLE_ENTRY, self::FOREIGN_LIVE_APPOINTMENT)['modified_fields'], true));
+    }
+
     #[Test]
     public function aChangedAppointmentOfADraftEventIsNotRecorded(): void
     {
