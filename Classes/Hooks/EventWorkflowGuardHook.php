@@ -32,8 +32,8 @@ class EventWorkflowGuardHook
 
     private int $copyDepth = 0;
 
-    /** @var array<int, true> */
-    private array $readOnlyEventUids = [];
+    /** @var array<string, array<int, true>> */
+    private array $readOnlyRecords = [];
 
     public function __construct(
         private readonly EventWorkflowPolicy $policy,
@@ -64,27 +64,32 @@ class EventWorkflowGuardHook
     }
 
     /**
-     * Refuses every change to an event that is read-only for the user, except its appointments.
-     * Runs after DataHandler removed the values equal to the stored ones, so resubmitting the
-     * read-only form passes while any actual change is dropped.
+     * Refuses every change to a read-only event and its file references, except the event's
+     * appointments. Runs after DataHandler removed the values equal to the stored ones, so
+     * resubmitting the read-only form passes while any actual change is dropped.
      *
      * @param array<string, mixed> $fieldArray
      */
     public function processDatamap_postProcessFieldArray(string $status, string $table, int|string $id, array &$fieldArray, DataHandler $dataHandler): void
     {
-        if ($status !== 'update' || $table !== self::EVENT_TABLE || !isset($this->readOnlyEventUids[(int)$id])) {
+        if ($status !== 'update' || !isset($this->readOnlyRecords[$table][(int)$id])) {
             return;
         }
-        unset($this->readOnlyEventUids[(int)$id]);
+        unset($this->readOnlyRecords[$table][(int)$id]);
 
-        $updatedAtField = (string)($GLOBALS['TCA'][self::EVENT_TABLE]['ctrl']['tstamp'] ?? '');
-        $refusedFields = array_diff(array_keys($fieldArray), ['appointments', $updatedAtField]);
+        $writableFields = $table === self::EVENT_TABLE ? ['appointments'] : [];
+        // DataHandler adds these to every update, whether a field changed or not.
+        $bookkeepingFields = array_filter([
+            (string)($GLOBALS['TCA'][$table]['ctrl']['tstamp'] ?? ''),
+            (string)($GLOBALS['TCA'][$table]['ctrl']['transOrigDiffSourceField'] ?? ''),
+        ]);
+        $refusedFields = array_diff(array_keys($fieldArray), [...$writableFields, ...$bookkeepingFields]);
         if ($refusedFields !== []) {
             $this->logRefusal($dataHandler, $table, $id, 'change ' . implode(', ', $refusedFields) . ' of');
         }
 
-        $fieldArray = array_key_exists('appointments', $fieldArray)
-            ? array_intersect_key($fieldArray, ['appointments' => true, $updatedAtField => true])
+        $fieldArray = array_intersect_key($fieldArray, array_flip($writableFields)) !== []
+            ? array_intersect_key($fieldArray, array_flip([...$writableFields, ...$bookkeepingFields]))
             : [];
     }
 
@@ -158,7 +163,7 @@ class EventWorkflowGuardHook
             // would be written before DataHandler drops unchanged values, so they are ignored;
             // the remaining fields are checked once DataHandler knows which of them changed.
             $incomingFieldArray = array_diff_key($incomingFieldArray, $this->relationColumnsWrittenDirectly());
-            $this->readOnlyEventUids[(int)$id] = true;
+            $this->readOnlyRecords[self::EVENT_TABLE][(int)$id] = true;
             return true;
         }
 
@@ -291,6 +296,24 @@ class EventWorkflowGuardHook
     }
 
     /**
+     * The read-only form of an event whose appointments the user manages resubmits the event's
+     * file references; their changes are checked once DataHandler knows which fields changed.
+     *
+     * @param array<string, mixed> $reference
+     */
+    private function belongsToReadOnlyFormOf(array $reference, DataHandler $dataHandler): bool
+    {
+        if (($reference['tablenames'] ?? '') !== self::EVENT_TABLE || !MathUtility::canBeInterpretedAsInteger($reference['uid_foreign'] ?? null)) {
+            return false;
+        }
+        $event = $this->recordReader->fetch(self::EVENT_TABLE, (int)$reference['uid_foreign']);
+
+        return $event !== null
+            && !$this->policy->canEditEvent($dataHandler->BE_USER, $event)
+            && $this->policy->canManageAppointmentsOf($dataHandler->BE_USER, $event);
+    }
+
+    /**
      * The files of an event are part of its content: the stored and the submitted target of a
      * reference both need the right to edit that event. References created while an event is
      * copied belong to the copy.
@@ -304,6 +327,10 @@ class EventWorkflowGuardHook
         }
 
         $storedReference = $this->recordReader->fetch(self::FILE_REFERENCE_TABLE, (int)$id) ?? [];
+        if ($this->belongsToReadOnlyFormOf($storedReference, $dataHandler)) {
+            $this->readOnlyRecords[self::FILE_REFERENCE_TABLE][(int)$id] = true;
+            return true;
+        }
 
         return $this->mayChangeFileReference($storedReference, $dataHandler)
             && $this->mayChangeFileReference($incomingFieldArray + $storedReference, $dataHandler);
