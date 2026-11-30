@@ -354,6 +354,27 @@ final class EventWorkflowGuardHookTest extends AbstractCalendarFunctionalTestCas
     }
 
     #[Test]
+    public function theGuardLeavesFileReferencesOfOtherTablesAlone(): void
+    {
+        $this->givenFileReferencesOnOwnLiveAndOwnDraft();
+        $this->getConnectionPool()->getConnectionForTable(self::FILE_REFERENCE_TABLE)->insert(self::FILE_REFERENCE_TABLE, [
+            'uid' => 3,
+            'pid' => 2,
+            'uid_local' => 1,
+            'uid_foreign' => 2,
+            'tablenames' => 'pages',
+            'fieldname' => 'media',
+            'title' => 'Page image',
+        ]);
+        $this->setUpBackendUser(self::EDITOR);
+
+        $dataHandler = $this->process([self::FILE_REFERENCE_TABLE => [3 => ['title' => 'Changed page image']]]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertSame('Changed page image', $this->fetchRawRecord(self::FILE_REFERENCE_TABLE, 3)['title']);
+    }
+
+    #[Test]
     public function anEditorCannotAttachAFileToALiveEvent(): void
     {
         $this->givenFileReferencesOnOwnLiveAndOwnDraft();
