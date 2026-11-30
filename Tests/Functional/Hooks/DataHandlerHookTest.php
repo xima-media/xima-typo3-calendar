@@ -13,10 +13,17 @@ use Xima\XimaTypo3Calendar\Tests\Functional\AbstractCalendarFunctionalTestCase;
 
 /**
  * The `plain-event` record type comes from the calendar_test fixture extension and
- * does not show the status field.
+ * does not show the status field. The appointment tests use the events and users of
+ * Fixtures/workflow-permissions.csv.
  */
 final class DataHandlerHookTest extends AbstractCalendarFunctionalTestCase
 {
+    private const EDITOR = 2;
+    private const OWN_DRAFT = 12;
+    private const FOREIGN_LIVE = 17;
+    private const OWN_DRAFT_APPOINTMENT = 13;
+    private const FOREIGN_LIVE_APPOINTMENT = 12;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -48,6 +55,55 @@ final class DataHandlerHookTest extends AbstractCalendarFunctionalTestCase
         $uid = $this->createEvent(['record_type' => 'plain-event']);
 
         self::assertNull($this->fetchRawRecord(self::TABLE_EVENT, $uid)['status']);
+    }
+
+    /**
+     * The read-only form of a live event submits no status, only its appointments.
+     */
+    #[Test]
+    public function aChangedAppointmentOfALiveEventIsRecordedForAnEditorWithoutEditRights(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/calendar.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/workflow-permissions.csv');
+        $this->setUpBackendUser(self::EDITOR);
+
+        $dataHandler = $this->process([
+            self::TABLE_EVENT => [self::FOREIGN_LIVE => ['appointments' => (string)self::FOREIGN_LIVE_APPOINTMENT]],
+            self::TABLE_ENTRY => [self::FOREIGN_LIVE_APPOINTMENT => ['end_date' => 1767232800]],
+        ]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        $appointment = $this->fetchRawRecord(self::TABLE_ENTRY, self::FOREIGN_LIVE_APPOINTMENT);
+        self::assertSame(1767232800, (int)$appointment['end_date']);
+        self::assertNotNull($appointment['modified_date']);
+        self::assertSame(['end_date' => 1767229200], json_decode((string)$appointment['modified_fields'], true));
+    }
+
+    #[Test]
+    public function aChangedAppointmentOfADraftEventIsNotRecorded(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/calendar.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/workflow-permissions.csv');
+
+        $dataHandler = $this->process([
+            self::TABLE_EVENT => [self::OWN_DRAFT => ['title' => 'Own draft, renamed']],
+            self::TABLE_ENTRY => [self::OWN_DRAFT_APPOINTMENT => ['end_date' => 1767232800]],
+        ]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertNull($this->fetchRawRecord(self::TABLE_ENTRY, self::OWN_DRAFT_APPOINTMENT)['modified_date']);
+    }
+
+    /**
+     * @param array<string, array<int|string, array<string, mixed>>> $dataMap
+     */
+    private function process(array $dataMap): DataHandler
+    {
+        $dataHandler = GeneralUtility::makeInstance(DataHandler::class);
+        $dataHandler->start($dataMap, [], $GLOBALS['BE_USER']);
+        $dataHandler->process_datamap();
+
+        return $dataHandler;
     }
 
     /**

@@ -7,6 +7,7 @@ use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Schema\TcaSchemaFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use Xima\XimaTypo3Calendar\Database\RawRecordReader;
 use Xima\XimaTypo3Calendar\Domain\Model\Enum\EventStatus;
 
 #[Autoconfigure(public: true)]
@@ -25,6 +26,7 @@ class DataHandlerHook
 
     public function __construct(
         protected TcaSchemaFactory $tcaSchemaFactory,
+        protected RawRecordReader $recordReader,
     ) {
     }
 
@@ -55,21 +57,30 @@ class DataHandlerHook
                     $fieldArray['modified_fields'] = '';
                 } else {
                     $modifiedFields = array_intersect_key(array_flip(['start_date', 'end_date', 'canceled']), $fieldArray);
-                    if (count($modifiedFields)) {
-                        $event = array_pop($parentObject->datamap['tx_ximatypo3calendar_domain_model_event']);
-                        if ($event['status'] == EventStatus::LIVE->value) {
-                            $currentDateTime = GeneralUtility::makeInstance(Context::class)->getPropertyFromAspect('date', 'full');
-                            $fieldArray['modified_date'] = $currentDateTime->getTimestamp();
-                            $history = [];
-                            foreach ($modifiedFields as $fieldName => $key) {
-                                $history[$fieldName] = $parentObject->getHistoryRecords()[$table . ':' . $id]['oldRecord'][$fieldName] ?? $fieldArray[$fieldName];
-                            }
-                            $fieldArray['modified_fields'] = json_encode($history);
+                    if (count($modifiedFields) && $this->isAppointmentOfLiveEvent((int)$id)) {
+                        $currentDateTime = GeneralUtility::makeInstance(Context::class)->getPropertyFromAspect('date', 'full');
+                        $fieldArray['modified_date'] = $currentDateTime->getTimestamp();
+                        $history = [];
+                        foreach ($modifiedFields as $fieldName => $key) {
+                            $history[$fieldName] = $parentObject->getHistoryRecords()[$table . ':' . $id]['oldRecord'][$fieldName] ?? $fieldArray[$fieldName];
                         }
+                        $fieldArray['modified_fields'] = json_encode($history);
                     }
                 }
             }
         }
+    }
+
+    /**
+     * Reads the stored status: the read-only form of a live event does not submit it, and a
+     * status change in the same save resets the fields through $updatedEventStatus instead.
+     */
+    private function isAppointmentOfLiveEvent(int $appointmentUid): bool
+    {
+        $eventUid = (int)($this->recordReader->fetch('tx_ximatypo3calendar_domain_model_entry', $appointmentUid)['event'] ?? 0);
+        $event = $eventUid > 0 ? $this->recordReader->fetch('tx_ximatypo3calendar_domain_model_event', $eventUid) : null;
+
+        return (int)($event['status'] ?? -1) === EventStatus::LIVE->value;
     }
 
     private function recordTypeHasStatusField(string $recordType): bool
