@@ -23,6 +23,7 @@ final class DataHandlerHookTest extends AbstractCalendarFunctionalTestCase
     private const FOREIGN_LIVE = 17;
     private const OWN_DRAFT_APPOINTMENT = 13;
     private const FOREIGN_LIVE_APPOINTMENT = 12;
+    private const SECOND_FOREIGN_LIVE_APPOINTMENT = 15;
 
     protected function setUp(): void
     {
@@ -77,6 +78,28 @@ final class DataHandlerHookTest extends AbstractCalendarFunctionalTestCase
         self::assertSame(1767232800, (int)$appointment['end_date']);
         self::assertNotNull($appointment['modified_date']);
         self::assertSame(['end_date' => 1767229200], json_decode((string)$appointment['modified_fields'], true));
+    }
+
+    #[Test]
+    public function allChangedAppointmentsOfALiveEventAreRecorded(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/calendar.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/workflow-permissions.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/second-live-appointment.csv');
+
+        $dataHandler = $this->process([
+            self::TABLE_EVENT => [self::FOREIGN_LIVE => ['title' => 'Foreign live, renamed', 'status' => EventStatus::LIVE->value, 'appointments' => self::FOREIGN_LIVE_APPOINTMENT . ',' . self::SECOND_FOREIGN_LIVE_APPOINTMENT]],
+            self::TABLE_ENTRY => [
+                self::FOREIGN_LIVE_APPOINTMENT => ['end_date' => 1767232800],
+                self::SECOND_FOREIGN_LIVE_APPOINTMENT => ['end_date' => 1767232800],
+            ],
+        ]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        foreach ([self::FOREIGN_LIVE_APPOINTMENT, self::SECOND_FOREIGN_LIVE_APPOINTMENT] as $appointmentUid) {
+            $appointment = $this->fetchRawRecord(self::TABLE_ENTRY, $appointmentUid);
+            self::assertSame(['end_date' => 1767229200], json_decode((string)$appointment['modified_fields'], true), 'Appointment ' . $appointmentUid);
+        }
     }
 
     #[Test]
