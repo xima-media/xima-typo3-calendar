@@ -6,6 +6,7 @@ namespace Xima\XimaTypo3Calendar\Controller\Backend;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Http\JsonResponse;
 use TYPO3\CMS\Extbase\Utility\LocalizationUtility;
 use Xima\XimaTypo3Calendar\Service\CalendarFilterService;
@@ -18,6 +19,7 @@ final class CalendarFilterController
     public function __construct(
         private readonly CalendarFilterService $filterService,
         private readonly CalendarPageConfigurationService $pageConfigurationService,
+        private readonly UriBuilder $backendUriBuilder,
     ) {
     }
 
@@ -30,6 +32,10 @@ final class CalendarFilterController
             'filters' => $this->filterService->getFilters($request, $pageId),
             'filterColors' => $this->pageConfigurationService->getFilterColors($request),
             'firstDay' => $this->pageConfigurationService->getFirstDay($request),
+            'locale' => $GLOBALS['LANG']->getLocale()?->getName() ?? 'en',
+            'appointmentSearchUrl' => (string)$this->backendUriBuilder->buildUriFromRoute(
+                'ajax_xima_calendar_appointment_search',
+            ),
             'colorSource' => $this->pageConfigurationService->getEventAppearanceConfiguration($request)['colorSource'],
             'state' => $this->filterService->getState($request, $pageId),
             'labels' => [
@@ -43,6 +49,8 @@ final class CalendarFilterController
                     'Deselect all nested ###name###',
                 ),
                 'search' => $this->getLanguageLabel('filter.search', 'Enter search term'),
+                'searchNoResults' => $this->getLanguageLabel('filter.searchNoResults', 'No appointments found'),
+                'searchUntitled' => $this->getLanguageLabel('filter.searchUntitled', 'Untitled appointment'),
                 'miniCalendar' => $this->getLanguageLabel('miniCalendar.title', 'Mini calendar'),
                 'previousMonth' => $this->getLanguageLabel('calendar.previousMonth', 'Previous month'),
                 'nextMonth' => $this->getLanguageLabel('calendar.nextMonth', 'Next month'),

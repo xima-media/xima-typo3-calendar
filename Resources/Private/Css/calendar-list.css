@@ -18,6 +18,11 @@
         .ec-event:not(.ec-preview):not(.ec-pointer):is(:hover, :focus-visible) .ec-event-body {
             scale: .99 .9;
         }
+
+        .ec-event.xima-calendar-event--search-target .ec-event-body {
+            --xima-search-scale-x: .995;
+            --xima-search-scale-y: .96;
+        }
     }
 
     .ec-day {
@@ -247,6 +252,11 @@
 
     .xima-calendar-list__multi-day-event:is(:hover, :focus-visible) .ec-event-body {
         scale: .96 .97;
+    }
+
+    .xima-calendar-list__multi-day-event.xima-calendar-event--search-target .ec-event-body {
+        --xima-search-scale-x: .98;
+        --xima-search-scale-y: .97;
     }
 
     .xima-calendar-list__multi-day-event .ec-event-title {

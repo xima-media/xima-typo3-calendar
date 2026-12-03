@@ -29,4 +29,8 @@ return [
         'path' => '/xima/calendar/event/search',
         'target' => \Xima\XimaTypo3Calendar\Controller\Backend\CalendarEventSearchController::class . '::searchAction',
     ],
+    'xima_calendar_appointment_search' => [
+        'path' => '/xima/calendar/appointment/search',
+        'target' => \Xima\XimaTypo3Calendar\Controller\Backend\CalendarAppointmentSearchController::class . '::searchAction',
+    ],
 ];

@@ -7,7 +7,7 @@ namespace Xima\XimaTypo3Calendar\Utility;
 final class CalendarFeedRequestUtility
 {
     private const DEFAULT_START_TIMESTAMP = 0;
-    private const DEFAULT_END_TIMESTAMP = 253402300799;
+    public const DEFAULT_END_TIMESTAMP = 253402300799;
 
     /**
      * @param array<string, mixed> $queryParams

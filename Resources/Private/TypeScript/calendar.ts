@@ -4,14 +4,18 @@ import DocumentService from '@typo3/core/document-service.js';
 import Notification from '@typo3/backend/notification.js';
 import {createCalendarCreationController} from './Event/calendar-event-creation';
 import {createCalendarDetailsController} from './Event/calendar-details';
+import {createCalendarEventSource} from './Data/calendar-event-source';
 import {createCalendarInteractionController} from './Interaction/calendar-interaction';
+import {createCalendarAppointmentSearchController} from './Interaction/calendar-appointment-search';
 import {createCalendarListScrollController} from './Interaction/calendar-list-scroll-controller';
 import {createCalendarListNavigation, type CalendarListNavigation} from './Interaction/calendar-list-navigation';
 import {readCalendarConfig, type Typo3TopWindow} from './Configuration/calendar-runtime-config';
-import type {CalendarFilterConfiguration, CalendarFilterSelection} from './Filter/calendar-filter-state';
+import type {
+    CalendarFilterConfiguration,
+    CalendarFilterSelection,
+} from './Filter/calendar-filter-state';
 import {createCalendarFilterSync} from './Filter/calendar-filter-sync';
 import {createCalendarMiniCalendarSync} from './Filter/Services/calendar-mini-calendar-sync';
-import {createCalendarEventSource} from './Data/calendar-event-source';
 
 import type {CalendarEventData} from './Rendering/calendar-event-data';
 import {createCalendarEventRenderer} from './Rendering/calendar-event-renderer';
@@ -60,6 +64,8 @@ DocumentService.ready().then(async () => {
         filterWindow.ximaCalendarFilterConfiguration ?? {};
 
     let currentEvents: CalendarEventData[] = [];
+    let appointmentSearch: ReturnType<typeof createCalendarAppointmentSearchController> | null = null;
+    let destroyed = false;
     let refetchEvents = (): void => undefined;
     let publishMainCalendarDate = (): void => undefined;
     const filterSync = createCalendarFilterSync({
@@ -146,7 +152,7 @@ DocumentService.ready().then(async () => {
                 },
                 timeGridWeek: {
                     buttonText: withNavigationLabels('Week'),
-            scrollTime: calendarConfig.scrollStartTime,
+                    scrollTime: calendarConfig.scrollStartTime,
                     slotMinTime: '00:00:00',
                     slotMaxTime: '24:00:00',
                     slotDuration: timeSlotDuration,
@@ -177,6 +183,7 @@ DocumentService.ready().then(async () => {
                 detailsController.datesSet();
                 persistCalendarView(view.type);
                 listScrollController.viewChanged(view);
+                appointmentSearch?.datesSet();
                 listNavigation?.viewChanged(view.type, view.currentStart);
                 publishMainCalendarDate();
             },
@@ -189,6 +196,7 @@ DocumentService.ready().then(async () => {
                 onEventsLoaded: (events) => {
                     currentEvents = events;
                     listScrollController.eventsLoaded(events);
+                    appointmentSearch?.eventsLoaded(events);
                 },
             })],
             eventClassNames: ({event}: {event: CalendarEventData}) => [
@@ -206,9 +214,23 @@ DocumentService.ready().then(async () => {
                 }
                 eventRenderer.didMount(event, el, currentEvents);
                 eventTooltip.attach(event, el);
+                appointmentSearch?.eventDidMount(event, el);
             },
             eventClick: detailsController.eventClick,
         },
+    );
+
+    const appointmentSearchController = createCalendarAppointmentSearchController({
+        calendar: ec,
+        container,
+        listScrollController,
+        timeSlotMinutes: calendarConfig.timeSlotMinutes,
+    });
+    appointmentSearch = appointmentSearchController;
+
+    filterWindow.addEventListener(
+        'xima-calendar-appointment-search-select',
+        appointmentSearchController.handleSelection,
     );
 
     listNavigation = createCalendarListNavigation(
@@ -246,7 +268,6 @@ DocumentService.ready().then(async () => {
     };
     document.addEventListener('click', openCreationFromButton);
 
-    let destroyed = false;
     const cleanup = async (): Promise<void> => {
         if (destroyed) {
             return;
@@ -254,6 +275,12 @@ DocumentService.ready().then(async () => {
 
         destroyed = true;
         document.removeEventListener('click', openCreationFromButton);
+        filterWindow.removeEventListener(
+            'xima-calendar-appointment-search-select',
+            appointmentSearchController.handleSelection,
+        );
+        appointmentSearchController.destroy();
+        appointmentSearch = null;
         miniCalendarSync.destroy();
         filterSync.destroy();
         interactionController.destroy();

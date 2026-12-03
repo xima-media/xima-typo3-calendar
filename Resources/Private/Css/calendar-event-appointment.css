@@ -45,6 +45,22 @@
         scale: .96 .97;
     }
 
+    .ec-event.xima-calendar-event--search-target .ec-event-body {
+        --xima-search-scale-x: .98;
+        --xima-search-scale-y: .96;
+        outline: 3px solid light-dark(#000, #fff);
+        outline-offset: 2px;
+    }
+
+    .ec-popup .ec-event.xima-calendar-event--search-target .ec-event-body {
+        outline: none;
+    }
+
+    .ec-time-grid .ec-body .ec-event.xima-calendar-event--search-target .ec-event-body {
+        --xima-search-scale-x: .98;
+        --xima-search-scale-y: .97;
+    }
+
     .ec-event-body .xima-calendar-event__icon {
         flex: 0 0 auto;
         align-self: center;
@@ -128,5 +144,20 @@
 @media (prefers-reduced-motion: no-preference) {
     #xima-calendar-mount .ec-event:not(.ec-preview):not(.ec-pointer) .ec-event-body {
         transition: scale 120ms ease;
+    }
+
+    #xima-calendar-mount .ec-event.xima-calendar-event--search-target .ec-event-body {
+        animation: xima-calendar-event-search-pulse 320ms ease-in-out 3;
+    }
+
+    @keyframes xima-calendar-event-search-pulse {
+        0%,
+        100% {
+            scale: 1;
+        }
+
+        50% {
+            scale: var(--xima-search-scale-x, .96) var(--xima-search-scale-y, .9);
+        }
     }
 }

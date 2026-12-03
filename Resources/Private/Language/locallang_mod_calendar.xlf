@@ -18,7 +18,13 @@
 				<source>New Event Appointment</source>
 			</trans-unit>
 			<trans-unit id="filter.search" resname="filter.search">
-				<source>Enter search term</source>
+				<source>Search appointments</source>
+			</trans-unit>
+			<trans-unit id="filter.searchNoResults" resname="filter.searchNoResults">
+				<source>No appointments found</source>
+			</trans-unit>
+			<trans-unit id="filter.searchUntitled" resname="filter.searchUntitled">
+				<source>Untitled appointment</source>
 			</trans-unit>
 			<trans-unit id="calendar.configurationError.title" resname="calendar.configurationError.title">
 				<source>Configuration error</source>

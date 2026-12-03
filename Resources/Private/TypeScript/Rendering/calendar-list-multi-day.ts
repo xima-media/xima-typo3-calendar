@@ -102,6 +102,9 @@ export const renderCalendarListMultiDayEvents = (
         ].join(' ');
         eventElement.setAttribute('role', 'button');
         eventElement.tabIndex = 0;
+        if (lane.event.id !== undefined) {
+            eventElement.dataset.ximaEventId = String(lane.event.id);
+        }
         // Column 1 is reserved for the day labels. Event lanes start in column 2.
         eventElement.style.gridColumn = String(lane.column + 2);
         eventElement.style.gridRow = `${lane.rowStart} / span ${lane.rowSpan}`;

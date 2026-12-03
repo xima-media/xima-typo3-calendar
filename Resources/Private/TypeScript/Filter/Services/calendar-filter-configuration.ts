@@ -23,6 +23,8 @@ export function isCalendarFilterResponse(
   const filters = response.filters;
   const filterColors = response.filterColors;
   const firstDay = response.firstDay;
+  const locale = response.locale;
+  const appointmentSearchUrl = response.appointmentSearchUrl;
   const colorSource = response.colorSource;
   const state = response.state;
   const labels = response.labels;
@@ -34,6 +36,8 @@ export function isCalendarFilterResponse(
     || !filterColors
     || typeof filterColors !== 'object'
     || typeof firstDay !== 'string'
+    || typeof locale !== 'string'
+    || typeof appointmentSearchUrl !== 'string'
     || typeof colorSource !== 'string'
     || !state
     || typeof state !== 'object'

@@ -114,6 +114,97 @@ final class EntryRepositoryTest extends AbstractCalendarFunctionalTestCase
         self::assertSame([2], array_map('intval', array_column($rows, 'uid')));
     }
 
+    #[Test]
+    public function backendCalendarEntriesCanBeSearchedByAppointmentOrEventTitle(): void
+    {
+        $repository = $this->get(EntryRepository::class);
+
+        $rows = $repository->searchBackendCalendarEntries('Live appointment');
+        self::assertSame([1], array_map('intval', array_column($rows, 'uid')));
+
+        $rows = $repository->searchBackendCalendarEntries('Draft event');
+        self::assertSame([2], array_map('intval', array_column($rows, 'uid')));
+    }
+
+    #[Test]
+    public function backendAppointmentSearchPrioritizesUpcomingAppointments(): void
+    {
+        $this->insertSearchOrderingData();
+
+        $rows = $this->get(EntryRepository::class)->searchBackendCalendarEntries('Ordering event');
+        $now = time();
+        $upcomingStarts = [];
+        $pastStarts = [];
+
+        foreach ($rows as $row) {
+            $start = (int)($row['start_date'] ?? 0);
+            $end = (int)($row['end_date'] ?? 0) ?: $start;
+            if ($end < $now) {
+                $pastStarts[] = $start;
+            } else {
+                $upcomingStarts[] = $start;
+            }
+        }
+
+        self::assertNotEmpty($upcomingStarts);
+        self::assertNotEmpty($pastStarts);
+        self::assertLessThanOrEqual(50, count($rows));
+
+        $expectedUpcomingStarts = $upcomingStarts;
+        sort($expectedUpcomingStarts, SORT_NUMERIC);
+        self::assertSame($expectedUpcomingStarts, $upcomingStarts);
+
+        $expectedPastStarts = $pastStarts;
+        rsort($expectedPastStarts, SORT_NUMERIC);
+        self::assertSame($expectedPastStarts, $pastStarts);
+        self::assertSame(
+            [...$expectedUpcomingStarts, ...$expectedPastStarts],
+            array_map('intval', array_column($rows, 'start_date')),
+        );
+    }
+
+    private function insertSearchOrderingData(): void
+    {
+        $eventConnection = $this->getConnectionPool()->getConnectionForTable(self::TABLE_EVENT);
+        $eventConnection->insert(self::TABLE_EVENT, [
+            'uid' => 10,
+            'pid' => 2,
+            'record_type' => 'event',
+            'title' => 'Ordering event',
+            'status' => 2,
+            'hidden' => 0,
+            'deleted' => 0,
+        ]);
+
+        $entryConnection = $this->getConnectionPool()->getConnectionForTable(self::TABLE_ENTRY);
+        $now = time();
+        foreach ([
+            10 => $now + 7200,
+            11 => $now + 3600,
+            12 => $now - 1800,
+            13 => $now - 7200,
+        ] as $uid => $startDate) {
+            $entryConnection->insert(self::TABLE_ENTRY, [
+                'uid' => $uid,
+                'pid' => 2,
+                'record_type' => 'event-appointment',
+                'event' => 10,
+                'calendar' => 1,
+                'title' => '',
+                'start_date' => $startDate,
+                'end_date' => $startDate + 900,
+                'hidden' => 0,
+                'deleted' => 0,
+            ]);
+        }
+    }
+
+    #[Test]
+    public function emptyBackendAppointmentSearchReturnsNoResults(): void
+    {
+        self::assertSame([], $this->get(EntryRepository::class)->searchBackendCalendarEntries('  '));
+    }
+
     /**
      * @return iterable<string, array{int, string}>
      */

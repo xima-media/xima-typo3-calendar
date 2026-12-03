@@ -8,6 +8,7 @@ use TYPO3\CMS\Core\Configuration\Exception\ExtensionConfigurationExtensionNotCon
 use TYPO3\CMS\Core\Configuration\Exception\ExtensionConfigurationPathDoesNotExistException;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use Xima\XimaTypo3Calendar\Controller\Backend\CalendarAppointmentSearchController;
 use Xima\XimaTypo3Calendar\Controller\Backend\CalendarEventCreationController;
 use Xima\XimaTypo3Calendar\Controller\Backend\CalendarEventSearchController;
 use Xima\XimaTypo3Calendar\Controller\Backend\CalendarFilterController;
@@ -32,6 +33,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->exclude('../Classes/Domain/Model/*');
     $services->set(CalendarEventCreationController::class)->public();
     $services->set(CalendarEventSearchController::class)->public();
+    $services->set(CalendarAppointmentSearchController::class)->public();
     $services->set(CalendarFilterController::class)->public();
 
     $services->set(ReadyToPublishEventsDataProvider::class)

@@ -24,7 +24,15 @@
 			</trans-unit>
 			<trans-unit id="filter.search" resname="filter.search">
 				<source />
-				<target>Suchbegriff eingeben</target>
+				<target>Termine suchen</target>
+			</trans-unit>
+			<trans-unit id="filter.searchNoResults" resname="filter.searchNoResults">
+				<source />
+				<target>Keine Termine gefunden</target>
+			</trans-unit>
+			<trans-unit id="filter.searchUntitled" resname="filter.searchUntitled">
+				<source />
+				<target>Termin ohne Titel</target>
 			</trans-unit>
 			<trans-unit id="calendar.configurationError.title" resname="calendar.configurationError.title">
 				<source />

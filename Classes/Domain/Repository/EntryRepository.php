@@ -9,10 +9,12 @@ use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Extbase\Persistence\Repository;
 use Xima\XimaTypo3Calendar\Event\ApplyCalendarFilterEvent;
 use Xima\XimaTypo3Calendar\Event\BuildCalendarEntriesQueryEvent;
+use Xima\XimaTypo3Calendar\Utility\CalendarFeedRequestUtility;
 
 class EntryRepository extends Repository
 {
     private const TABLE = 'tx_ximatypo3calendar_domain_model_entry';
+    private const MAX_SEARCH_RESULTS = 50;
 
     public function __construct(
         private readonly ConnectionPool $connectionPool,
@@ -70,6 +72,7 @@ class EntryRepository extends Repository
         array $calendarUids = [],
         int $languageId = 0,
         array $filters = [],
+        ?string $searchTerm = null,
     ): array {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable(self::TABLE);
         $entryEndDateExpression = 'COALESCE(NULLIF('
@@ -118,6 +121,17 @@ class EntryRepository extends Repository
             );
         }
 
+        $searchTerm = trim((string)$searchTerm);
+        if ($searchTerm !== '') {
+            $searchParameter = $queryBuilder->createNamedParameter(
+                '%' . $queryBuilder->escapeLikeWildcards($searchTerm) . '%',
+            );
+            $queryBuilder->andWhere($queryBuilder->expr()->or(
+                $queryBuilder->expr()->like('e.title', $searchParameter),
+                $queryBuilder->expr()->like('v.title', $searchParameter),
+            ));
+        }
+
         $buildEvent = new BuildCalendarEntriesQueryEvent(
             queryBuilder: $queryBuilder,
             languageId: $languageId,
@@ -136,6 +150,53 @@ class EntryRepository extends Repository
 
         $queryBuilder = $event->getQueryBuilder();
 
+        if ($searchTerm !== '') {
+            $pastExpression = $entryEndDateExpression . ' < ' . time();
+
+            $queryBuilder
+                ->addSelectLiteral(
+                    'CASE WHEN ' . $pastExpression . ' THEN 1 ELSE 0 END AS search_past',
+                    'CASE WHEN NOT (' . $pastExpression . ') THEN e.start_date ELSE 0 END AS search_upcoming_start',
+                    'CASE WHEN ' . $pastExpression . ' THEN e.start_date ELSE 0 END AS search_past_start',
+                )
+                ->orderBy('search_past', 'ASC')
+                ->addOrderBy('search_upcoming_start', 'ASC')
+                ->addOrderBy('search_past_start', 'DESC')
+                ->addOrderBy('e.uid', 'ASC')
+                ->setMaxResults(self::MAX_SEARCH_RESULTS);
+        }
+
         return $queryBuilder->executeQuery()->fetchAllAssociative();
+    }
+
+    /**
+     * Returns all matching backend appointments, independent of the visible calendar range.
+     * Upcoming appointments are sorted first, while past appointments remain at the bottom.
+     *
+     * @param int[] $calendarUids
+     * @param array<string, mixed> $filters
+     * @throws Exception
+     */
+    public function searchBackendCalendarEntries(
+        string $searchTerm,
+        array $calendarUids = [],
+        int $languageId = 0,
+        array $filters = [],
+    ): array {
+        $searchTerm = trim($searchTerm);
+        if ($searchTerm === '') {
+            return [];
+        }
+
+        $rows = $this->getBackendCalendarEntries(
+            0,
+            CalendarFeedRequestUtility::DEFAULT_END_TIMESTAMP,
+            $calendarUids,
+            $languageId,
+            $filters,
+            $searchTerm,
+        );
+
+        return $rows;
     }
 }

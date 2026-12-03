@@ -47,11 +47,18 @@ export type CalendarFilterSelection = {
   filters: Record<string, Array<string | number>>;
 };
 
+export type CalendarAppointmentSearchSelection = {
+  id: string | number;
+  start?: string | Date;
+};
+
 export type CalendarFilterResponse = {
   success: boolean;
   filters: CalendarFilterConfiguration;
   filterColors: Record<string, Record<string, string>>;
   firstDay: string;
+  locale: string;
+  appointmentSearchUrl: string;
   colorSource: string;
   state: CalendarFilterState;
   labels: CalendarFilterLabels;
@@ -62,6 +69,8 @@ export type CalendarFilterLabels = {
   selectAllChildren: string;
   deselectAllChildren: string;
   search: string;
+  searchNoResults: string;
+  searchUntitled: string;
   miniCalendar: string;
   previousMonth: string;
   nextMonth: string;
