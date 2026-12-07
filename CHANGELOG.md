@@ -6,6 +6,15 @@ All notable changes to this extension are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Widgets "Upcoming appointments" and "Soon needed requirements" include unrestricted record
+  types.** Events of a type listed in `restrictions.unrestrictedRecordTypes` skip the status
+  workflow and never become live, so both widgets left them out. They now count as published,
+  as in `EventRestriction` and `EntryRestriction`. Both data providers take the new
+  `UnrestrictedRecordTypesService` as third constructor argument; code that instantiates them
+  directly must pass it.
+
 ## [3.0.0] - 2026-11-30
 
 ### Breaking changes / Upgrade

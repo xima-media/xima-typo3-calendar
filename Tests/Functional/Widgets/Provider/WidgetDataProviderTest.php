@@ -6,10 +6,13 @@ namespace Xima\XimaTypo3Calendar\Tests\Functional\Widgets\Provider;
 
 use PHPUnit\Framework\Attributes\Test;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use Xima\XimaTypo3Calendar\Event\BeforeWidgetItemsFetchedEvent;
+use Xima\XimaTypo3Calendar\Service\UnrestrictedRecordTypesService;
 use Xima\XimaTypo3Calendar\Tests\Functional\AbstractCalendarFunctionalTestCase;
 use Xima\XimaTypo3Calendar\Widgets\Provider\ReadyToPublishEventsDataProvider;
+use Xima\XimaTypo3Calendar\Widgets\Provider\SoonNeededRequirementsDataProvider;
 use Xima\XimaTypo3Calendar\Widgets\Provider\UpcomingAppointmentsDataProvider;
 
 /**
@@ -20,6 +23,28 @@ use Xima\XimaTypo3Calendar\Widgets\Provider\UpcomingAppointmentsDataProvider;
 final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
 {
     private const DAY = 86400;
+
+    /**
+     * The requirement booking table only gets its parent column when requirements management
+     * is enabled; without it the relation is a passthrough field.
+     *
+     * @var array<string, mixed>
+     */
+    protected array $configurationToUseInTestInstance = [
+        'EXTENSIONS' => [
+            'xima_typo3_calendar' => [
+                'notifications' => [
+                    'parentCategory' => '',
+                ],
+                'restrictions' => [
+                    'unrestrictedRecordTypes' => '',
+                ],
+                'features' => [
+                    'requirementsManagement' => '1',
+                ],
+            ],
+        ],
+    ];
 
     protected function setUp(): void
     {
@@ -49,6 +74,58 @@ final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
         $this->insertEntry(1, 1, 'Tomorrow', time() + self::DAY);
 
         self::assertSame([], $this->upcomingAppointments()->getItems());
+    }
+
+    /**
+     * Record types listed in `restrictions.unrestrictedRecordTypes` skip the status workflow,
+     * so their events never become LIVE and must count as published here.
+     */
+    #[Test]
+    public function upcomingAppointmentsIncludesEventsOfAnUnrestrictedRecordType(): void
+    {
+        $this->insertEvent(1, 'Private event', null, 'private-event');
+        $this->insertEntry(1, 1, 'Tomorrow', time() + self::DAY);
+
+        $items = $this->upcomingAppointments(unrestrictedRecordTypes: 'private-event')->getItems();
+
+        self::assertSame(['Tomorrow'], array_column($items, 'entry_title'));
+    }
+
+    #[Test]
+    public function upcomingAppointmentsIgnoresEventsOfARecordTypeThatIsNotUnrestricted(): void
+    {
+        $this->insertEvent(1, 'Private event', null, 'private-event');
+        $this->insertEntry(1, 1, 'Tomorrow', time() + self::DAY);
+
+        self::assertSame([], $this->upcomingAppointments(unrestrictedRecordTypes: 'other-type')->getItems());
+    }
+
+    #[Test]
+    public function soonNeededRequirementsReturnsBookingsOfLiveAndUnrestrictedEvents(): void
+    {
+        $this->insertEvent(1, 'Live event', 2);
+        $this->insertEvent(2, 'Private event', null, 'private-event');
+        $this->insertEvent(3, 'Draft event', 0);
+        $this->insertEntry(1, 1, 'Live appointment', time() + 3600);
+        $this->insertEntry(2, 2, 'Private appointment', time() + 7200);
+        $this->insertEntry(3, 3, 'Draft appointment', time() + 3600);
+        $this->insertRequirementBooking(1, 1, 'Chairs');
+        $this->insertRequirementBooking(2, 2, 'Projector');
+        $this->insertRequirementBooking(3, 3, 'Stage');
+
+        $items = $this->soonNeededRequirements('private-event')->getItems();
+
+        self::assertSame(['Chairs', 'Projector'], array_column($items, 'requirement_title'));
+    }
+
+    #[Test]
+    public function soonNeededRequirementsIgnoresUnrestrictedEventsWithoutConfiguration(): void
+    {
+        $this->insertEvent(1, 'Private event', null, 'private-event');
+        $this->insertEntry(1, 1, 'Private appointment', time() + 3600);
+        $this->insertRequirementBooking(1, 1, 'Projector');
+
+        self::assertSame([], $this->soonNeededRequirements()->getItems());
     }
 
     #[Test]
@@ -132,6 +209,7 @@ final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
         $provider = new UpcomingAppointmentsDataProvider(
             $this->get(ConnectionPool::class),
             $this->dispatcherNarrowingTo('a.title', 'Nothing matches this'),
+            $this->unrestrictedRecordTypes(''),
             10,
             10
         );
@@ -157,19 +235,42 @@ final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
             }
         };
 
-        (new UpcomingAppointmentsDataProvider($this->get(ConnectionPool::class), $dispatcher, 10, 10))->getItems();
+        (new UpcomingAppointmentsDataProvider($this->get(ConnectionPool::class), $dispatcher, $this->unrestrictedRecordTypes(''), 10, 10))->getItems();
 
         self::assertSame(UpcomingAppointmentsDataProvider::class, $seen);
     }
 
-    private function upcomingAppointments(int $daysInPreview = 10, int $limit = 10): UpcomingAppointmentsDataProvider
-    {
+    private function upcomingAppointments(
+        int $daysInPreview = 10,
+        int $limit = 10,
+        string $unrestrictedRecordTypes = '',
+    ): UpcomingAppointmentsDataProvider {
         return new UpcomingAppointmentsDataProvider(
             $this->get(ConnectionPool::class),
             $this->get(EventDispatcherInterface::class),
+            $this->unrestrictedRecordTypes($unrestrictedRecordTypes),
             $daysInPreview,
             $limit
         );
+    }
+
+    private function soonNeededRequirements(string $unrestrictedRecordTypes = ''): SoonNeededRequirementsDataProvider
+    {
+        return new SoonNeededRequirementsDataProvider(
+            $this->get(ConnectionPool::class),
+            $this->get(EventDispatcherInterface::class),
+            $this->unrestrictedRecordTypes($unrestrictedRecordTypes),
+            2,
+            10
+        );
+    }
+
+    private function unrestrictedRecordTypes(string $configured): UnrestrictedRecordTypesService
+    {
+        $extensionConfiguration = self::createStub(ExtensionConfiguration::class);
+        $extensionConfiguration->method('get')->willReturn($configured);
+
+        return new UnrestrictedRecordTypesService($extensionConfiguration);
     }
 
     private function readyToPublishEvents(int $limit = 8): ReadyToPublishEventsDataProvider
@@ -215,16 +316,36 @@ final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
         );
     }
 
-    private function insertEvent(int $uid, string $title, int $status): void
+    private function insertEvent(int $uid, string $title, ?int $status, string $recordType = 'event'): void
     {
         $this->getConnectionPool()->getConnectionForTable(self::TABLE_EVENT)->insert(
             self::TABLE_EVENT,
             [
                 'uid' => $uid,
                 'pid' => 2,
-                'record_type' => 'event',
+                'record_type' => $recordType,
                 'title' => $title,
                 'status' => $status,
+                'hidden' => 0,
+                'deleted' => 0,
+            ]
+        );
+    }
+
+    private function insertRequirementBooking(int $uid, int $entryUid, string $requirementTitle): void
+    {
+        $this->getConnectionPool()->getConnectionForTable(self::TABLE_REQUIREMENT)->insert(
+            self::TABLE_REQUIREMENT,
+            ['uid' => $uid, 'pid' => 2, 'title' => $requirementTitle, 'hidden' => 0, 'deleted' => 0]
+        );
+        $this->getConnectionPool()->getConnectionForTable(self::TABLE_REQUIREMENT_BOOKING)->insert(
+            self::TABLE_REQUIREMENT_BOOKING,
+            [
+                'uid' => $uid,
+                'pid' => 2,
+                'foreign_table_parent_uid' => $entryUid,
+                'requirement' => $uid,
+                'amount' => 1,
                 'hidden' => 0,
                 'deleted' => 0,
             ]

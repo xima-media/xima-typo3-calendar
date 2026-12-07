@@ -8,14 +8,15 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Dashboard\Widgets\ListDataProviderInterface;
-use Xima\XimaTypo3Calendar\Domain\Model\Enum\EventStatus;
 use Xima\XimaTypo3Calendar\Event\BeforeWidgetItemsFetchedEvent;
+use Xima\XimaTypo3Calendar\Service\UnrestrictedRecordTypesService;
 
 readonly class SoonNeededRequirementsDataProvider implements ListDataProviderInterface
 {
     public function __construct(
         private ConnectionPool $connectionPool,
         private EventDispatcherInterface $eventDispatcher,
+        private UnrestrictedRecordTypesService $unrestrictedRecordTypes,
         private int $daysInPreview = 2,
         private int $limit = 10
     ) {
@@ -88,7 +89,7 @@ readonly class SoonNeededRequirementsDataProvider implements ListDataProviderInt
             ->where(
                 $bookingStartDateExpr . ' > ' . $qb->createNamedParameter($nowTimestamp, Connection::PARAM_INT),
                 $bookingStartDateExpr . ' < ' . $qb->createNamedParameter($upperBoundTimestamp, Connection::PARAM_INT),
-                $qb->expr()->eq('e.status', $qb->createNamedParameter(EventStatus::LIVE->value, Connection::PARAM_INT))
+                $this->unrestrictedRecordTypes->isLiveOrUnrestricted($qb, 'e')
             )
             ->orderBy('booking_start_date', 'ASC')
             ->setMaxResults($this->limit);
