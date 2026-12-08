@@ -14,6 +14,7 @@ use Xima\XimaTypo3Calendar\Backend\Tca\EventStatusItemsProcessor;
 use Xima\XimaTypo3Calendar\Domain\Model\Enum\EventStatus;
 use Xima\XimaTypo3Calendar\Service\CalendarPermissionService;
 use Xima\XimaTypo3Calendar\Service\EventWorkflowPolicy;
+use Xima\XimaTypo3Calendar\Service\UnrestrictedRecordTypesService;
 
 /**
  * The processor resolves EventWorkflowPolicy through GeneralUtility and reads
@@ -36,7 +37,10 @@ final class EventStatusItemsProcessorTest extends TestCase
         $this->globalsBackup = ['BE_USER' => $GLOBALS['BE_USER'] ?? null];
         GeneralUtility::addInstance(
             EventWorkflowPolicy::class,
-            new EventWorkflowPolicy(new CalendarPermissionService(), self::createStub(ExtensionConfiguration::class))
+            new EventWorkflowPolicy(
+                new CalendarPermissionService(),
+                new UnrestrictedRecordTypesService(self::createStub(ExtensionConfiguration::class))
+            )
         );
     }
 

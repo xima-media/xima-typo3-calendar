@@ -8,14 +8,15 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Dashboard\Widgets\ListDataProviderInterface;
-use Xima\XimaTypo3Calendar\Domain\Model\Enum\EventStatus;
 use Xima\XimaTypo3Calendar\Event\BeforeWidgetItemsFetchedEvent;
+use Xima\XimaTypo3Calendar\Service\UnrestrictedRecordTypesService;
 
 readonly class UpcomingAppointmentsDataProvider implements ListDataProviderInterface
 {
     public function __construct(
         private ConnectionPool $connectionPool,
         private EventDispatcherInterface $eventDispatcher,
+        private UnrestrictedRecordTypesService $unrestrictedRecordTypes,
         private int $daysInPreview = 10,
         private int $limit = 10
     ) {
@@ -46,7 +47,7 @@ readonly class UpcomingAppointmentsDataProvider implements ListDataProviderInter
             ->where(
                 $qb->expr()->gt('a.start_date', $qb->createNamedParameter($nowTimestap, Connection::PARAM_INT)),
                 $qb->expr()->lt('a.start_date', $qb->createNamedParameter($upperBoundTimestamp, Connection::PARAM_INT)),
-                $qb->expr()->eq('e.status', $qb->createNamedParameter(EventStatus::LIVE->value, Connection::PARAM_INT))
+                $this->unrestrictedRecordTypes->isLiveOrUnrestricted($qb, 'e', 'a')
             )
             ->orderBy('a.start_date', 'ASC')
             ->setMaxResults($this->limit);

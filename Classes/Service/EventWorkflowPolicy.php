@@ -6,10 +6,6 @@ namespace Xima\XimaTypo3Calendar\Service;
 
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
-use TYPO3\CMS\Core\Configuration\Exception\ExtensionConfigurationExtensionNotConfiguredException;
-use TYPO3\CMS\Core\Configuration\Exception\ExtensionConfigurationPathDoesNotExistException;
-use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
-use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
 use Xima\XimaTypo3Calendar\Domain\Model\Enum\EventStatus;
 
@@ -31,7 +27,7 @@ final class EventWorkflowPolicy
 {
     public function __construct(
         private readonly CalendarPermissionService $permissionService,
-        private readonly ExtensionConfiguration $extensionConfiguration,
+        private readonly UnrestrictedRecordTypesService $unrestrictedRecordTypes,
     ) {
     }
 
@@ -136,7 +132,7 @@ final class EventWorkflowPolicy
         return $this->permissionService->canViewAllEvents($backendUser)
             || $this->statusOf($event) === EventStatus::LIVE
             || $this->isOwnEvent($backendUser, $event)
-            || in_array((string)($event['record_type'] ?? ''), $this->unrestrictedRecordTypes(), true);
+            || in_array((string)($event['record_type'] ?? ''), $this->unrestrictedRecordTypes->get(), true);
     }
 
     /**
@@ -155,19 +151,5 @@ final class EventWorkflowPolicy
         $userId = (int)($backendUser->user['uid'] ?? 0);
 
         return $userId > 0 && (int)$owner === $userId;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function unrestrictedRecordTypes(): array
-    {
-        try {
-            $configured = $this->extensionConfiguration->get('xima_typo3_calendar', 'restrictions/unrestrictedRecordTypes');
-        } catch (ExtensionConfigurationExtensionNotConfiguredException | ExtensionConfigurationPathDoesNotExistException) {
-            return [];
-        }
-
-        return is_string($configured) ? GeneralUtility::trimExplode(',', $configured, true) : [];
     }
 }

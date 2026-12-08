@@ -310,8 +310,10 @@ event types.
 A record type may leave `status` out of its `showitem`. Its events are stored with a `NULL`
 status, while new events of a type that shows the field start as `DRAFT`. An event without a
 status is never `LIVE`, so the restrictions hide it from anyone who neither owns it nor holds
-`view_all_events`, and the dashboard widgets and the ke_search indexer skip it. Such a type
-usually belongs in `restrictions.unrestrictedRecordTypes` as well.
+`view_all_events`, and the ke_search indexer and the "Ready to publish events" widget skip it.
+Such a type usually belongs in `restrictions.unrestrictedRecordTypes` as well. The "Upcoming
+appointments" and "Soon needed requirements" widgets then count its events as published. A listed
+type that keeps the status field appears in these two widgets only once its events are `LIVE`.
 
 The column only changes for new records. Rows created before a record type dropped the field
 keep their old value:
