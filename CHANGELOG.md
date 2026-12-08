@@ -14,7 +14,8 @@ All notable changes to this extension are documented here. The format follows
   types that keep the status field still need *Live*. Appointments of a listed type show up
   whatever their event's status. Both data providers take the new
   `UnrestrictedRecordTypesService` as third constructor argument; code that instantiates them
-  directly must pass it.
+  directly must pass it. `EventWorkflowPolicy` takes the service instead of
+  `ExtensionConfiguration` as well.
 
 ## [3.0.0] - 2026-11-30
 
