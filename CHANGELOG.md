@@ -9,9 +9,9 @@ All notable changes to this extension are documented here. The format follows
 ### Fixed
 
 - **Widgets "Upcoming appointments" and "Soon needed requirements" include unrestricted record
-  types.** Events of a type listed in `restrictions.unrestrictedRecordTypes` skip the status
-  workflow and never become live, so both widgets left them out. They now count as published,
-  as in `EventRestriction` and `EntryRestriction`. Both data providers take the new
+  types.** Events of a type listed in `restrictions.unrestrictedRecordTypes` that has no status
+  field never become live, so both widgets left them out. They now count as published; listed
+  types that keep the status field still need *Live*. Both data providers take the new
   `UnrestrictedRecordTypesService` as third constructor argument; code that instantiates them
   directly must pass it.
 

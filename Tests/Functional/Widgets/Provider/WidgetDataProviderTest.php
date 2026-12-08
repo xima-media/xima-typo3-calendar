@@ -77,8 +77,8 @@ final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
     }
 
     /**
-     * Record types listed in `restrictions.unrestrictedRecordTypes` skip the status workflow,
-     * so their events never become LIVE and must count as published here.
+     * Events of a record type listed in `restrictions.unrestrictedRecordTypes` that has no
+     * status field never become LIVE and must count as published here.
      */
     #[Test]
     public function upcomingAppointmentsIncludesEventsOfAnUnrestrictedRecordType(): void
@@ -89,6 +89,21 @@ final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
         $items = $this->upcomingAppointments(unrestrictedRecordTypes: 'private-event')->getItems();
 
         self::assertSame(['Tomorrow'], array_column($items, 'entry_title'));
+    }
+
+    #[Test]
+    public function upcomingAppointmentsIgnoresNonLiveEventsOfAnUnrestrictedRecordTypeWithStatus(): void
+    {
+        $this->insertEvent(1, 'Draft holiday', 0, 'holiday');
+        $this->insertEvent(2, 'Rejected holiday', 3, 'holiday');
+        $this->insertEvent(3, 'Live holiday', 2, 'holiday');
+        $this->insertEntry(1, 1, 'Draft', time() + self::DAY);
+        $this->insertEntry(2, 2, 'Rejected', time() + self::DAY);
+        $this->insertEntry(3, 3, 'Live', time() + self::DAY);
+
+        $items = $this->upcomingAppointments(unrestrictedRecordTypes: 'holiday')->getItems();
+
+        self::assertSame(['Live'], array_column($items, 'entry_title'));
     }
 
     #[Test]

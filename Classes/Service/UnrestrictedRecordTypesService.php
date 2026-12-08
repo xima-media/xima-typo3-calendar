@@ -14,8 +14,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 use Xima\XimaTypo3Calendar\Domain\Model\Enum\EventStatus;
 
 /**
- * Event record types listed in `restrictions.unrestrictedRecordTypes`. They are exempt from the
- * status workflow, so events of these types never reach the status LIVE.
+ * Record types listed in `restrictions.unrestrictedRecordTypes`, which the visibility
+ * restrictions exempt regardless of status and owner.
  */
 final readonly class UnrestrictedRecordTypesService
 {
@@ -41,7 +41,8 @@ final readonly class UnrestrictedRecordTypesService
     }
 
     /**
-     * Condition for event rows that count as published: status LIVE, or an unrestricted record type.
+     * Condition for event rows that count as published: status LIVE, or an unrestricted record
+     * type without a status. A listed type that keeps the status field still needs LIVE.
      */
     public function isLiveOrUnrestricted(QueryBuilder $qb, string $eventAlias): CompositeExpression|string
     {
@@ -56,9 +57,12 @@ final readonly class UnrestrictedRecordTypesService
 
         return $qb->expr()->or(
             $isLive,
-            $qb->expr()->in(
-                $eventAlias . '.record_type',
-                $qb->createNamedParameter($unrestrictedRecordTypes, Connection::PARAM_STR_ARRAY)
+            $qb->expr()->and(
+                $qb->expr()->in(
+                    $eventAlias . '.record_type',
+                    $qb->createNamedParameter($unrestrictedRecordTypes, Connection::PARAM_STR_ARRAY)
+                ),
+                $qb->expr()->isNull($eventAlias . '.status'),
             ),
         );
     }
