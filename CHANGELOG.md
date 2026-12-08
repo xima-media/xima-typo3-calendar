@@ -13,8 +13,8 @@ All notable changes to this extension are documented here. The format follows
 - **Appointment search in the calendar module** (#114). The filter toolbar gets a search field
   that suggests appointments whose own or event title matches, narrowed by the active sidebar
   filters but not by the visible date range: upcoming ones first, then past ones newest first,
-  at most 50. Picking a suggestion moves the current view to the appointment, opens the
-  *+x more* popup if it is hidden there, and highlights it.
+  at most 50. Picking a suggestion moves the current view to the appointment and highlights it;
+  in month view, it opens the *+x more* popup first if the appointment is hidden there.
 
 ### Fixed
 
