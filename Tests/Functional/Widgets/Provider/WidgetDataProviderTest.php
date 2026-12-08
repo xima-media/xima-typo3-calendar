@@ -107,6 +107,18 @@ final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
     }
 
     #[Test]
+    public function upcomingAppointmentsIncludesAppointmentsOfAnUnrestrictedRecordTypeUnderADraftEvent(): void
+    {
+        $this->insertEvent(1, 'Draft event', 0);
+        $this->insertEntry(1, 1, 'Private appointment', time() + self::DAY, 'private-appointment');
+        $this->insertEntry(2, 1, 'Regular appointment', time() + self::DAY);
+
+        $items = $this->upcomingAppointments(unrestrictedRecordTypes: 'private-appointment')->getItems();
+
+        self::assertSame(['Private appointment'], array_column($items, 'entry_title'));
+    }
+
+    #[Test]
     public function upcomingAppointmentsIgnoresEventsOfARecordTypeThatIsNotUnrestricted(): void
     {
         $this->insertEvent(1, 'Private event', null, 'private-event');
@@ -367,14 +379,19 @@ final class WidgetDataProviderTest extends AbstractCalendarFunctionalTestCase
         );
     }
 
-    private function insertEntry(int $uid, int $eventUid, string $title, int $startDate): void
-    {
+    private function insertEntry(
+        int $uid,
+        int $eventUid,
+        string $title,
+        int $startDate,
+        string $recordType = 'event-appointment',
+    ): void {
         $this->getConnectionPool()->getConnectionForTable(self::TABLE_ENTRY)->insert(
             self::TABLE_ENTRY,
             [
                 'uid' => $uid,
                 'pid' => 2,
-                'record_type' => 'event-appointment',
+                'record_type' => $recordType,
                 'event' => $eventUid,
                 'calendar' => 1,
                 'title' => $title,

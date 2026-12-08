@@ -47,7 +47,7 @@ readonly class UpcomingAppointmentsDataProvider implements ListDataProviderInter
             ->where(
                 $qb->expr()->gt('a.start_date', $qb->createNamedParameter($nowTimestap, Connection::PARAM_INT)),
                 $qb->expr()->lt('a.start_date', $qb->createNamedParameter($upperBoundTimestamp, Connection::PARAM_INT)),
-                $this->unrestrictedRecordTypes->isLiveOrUnrestricted($qb, 'e')
+                $this->unrestrictedRecordTypes->isLiveOrUnrestricted($qb, 'e', 'a')
             )
             ->orderBy('a.start_date', 'ASC')
             ->setMaxResults($this->limit);

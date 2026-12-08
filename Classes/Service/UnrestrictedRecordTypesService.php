@@ -41,10 +41,11 @@ final readonly class UnrestrictedRecordTypesService
     }
 
     /**
-     * Condition for event rows that count as published: status LIVE, or an unrestricted record
-     * type without a status. A listed type that keeps the status field still needs LIVE.
+     * Condition for appointment rows that count as published: their event is LIVE or of an
+     * unrestricted record type without a status, or the appointment itself is of an unrestricted
+     * record type. A listed event type that keeps the status field still needs LIVE.
      */
-    public function isLiveOrUnrestricted(QueryBuilder $qb, string $eventAlias): CompositeExpression|string
+    public function isLiveOrUnrestricted(QueryBuilder $qb, string $eventAlias, string $entryAlias): CompositeExpression|string
     {
         $isLive = $qb->expr()->eq(
             $eventAlias . '.status',
@@ -63,6 +64,10 @@ final readonly class UnrestrictedRecordTypesService
                     $qb->createNamedParameter($unrestrictedRecordTypes, Connection::PARAM_STR_ARRAY)
                 ),
                 $qb->expr()->isNull($eventAlias . '.status'),
+            ),
+            $qb->expr()->in(
+                $entryAlias . '.record_type',
+                $qb->createNamedParameter($unrestrictedRecordTypes, Connection::PARAM_STR_ARRAY)
             ),
         );
     }

@@ -89,7 +89,7 @@ readonly class SoonNeededRequirementsDataProvider implements ListDataProviderInt
             ->where(
                 $bookingStartDateExpr . ' > ' . $qb->createNamedParameter($nowTimestamp, Connection::PARAM_INT),
                 $bookingStartDateExpr . ' < ' . $qb->createNamedParameter($upperBoundTimestamp, Connection::PARAM_INT),
-                $this->unrestrictedRecordTypes->isLiveOrUnrestricted($qb, 'e')
+                $this->unrestrictedRecordTypes->isLiveOrUnrestricted($qb, 'e', 'en')
             )
             ->orderBy('booking_start_date', 'ASC')
             ->setMaxResults($this->limit);
