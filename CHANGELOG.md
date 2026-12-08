@@ -6,6 +6,16 @@ All notable changes to this extension are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.0] - TBD
+
+### Added
+
+- **Appointment search in the calendar module** (#114). The filter toolbar gets a search field
+  that suggests appointments whose own or event title matches, narrowed by the active sidebar
+  filters but not by the visible date range: upcoming ones first, then past ones newest first,
+  at most 50. Picking a suggestion moves the current view to the appointment, opens the
+  *+x more* popup if it is hidden there, and highlights it.
+
 ### Fixed
 
 - **Widgets "Upcoming appointments" and "Soon needed requirements" include unrestricted record
