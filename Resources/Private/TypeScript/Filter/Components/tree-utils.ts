@@ -5,14 +5,71 @@ export type TreeItemLike = {
   parentUid: TreeValue | null;
 };
 
+export function normalizeTreeSelection(
+  items: TreeItemLike[],
+  activeItems: TreeValue[],
+): TreeValue[] {
+  const selectedValues = new Set(activeItems);
+
+  // A selected parent represents the complete subtree, including children
+  // that may have been added since the selection was persisted.
+  for (const item of items) {
+    if (!selectedValues.has(item.value)) {
+      continue;
+    }
+
+    getDescendantValues(items, item.value).forEach((value) => {
+      selectedValues.add(value);
+    });
+  }
+
+  // Rebuild parent selection from the complete descendant state, starting at
+  // the deepest levels so nested trees are handled consistently.
+  [...items].reverse().forEach((item) => {
+    const descendantValues = getDescendantValues(items, item.value);
+
+    if (descendantValues.length === 0) {
+      return;
+    }
+
+    if (descendantValues.every((value) => selectedValues.has(value))) {
+      selectedValues.add(item.value);
+    } else {
+      selectedValues.delete(item.value);
+    }
+  });
+
+  return items
+    .filter((item) => selectedValues.has(item.value))
+    .map((item) => item.value);
+}
+
 export function updateTreeSelection(
   activeItems: TreeValue[],
+  items: TreeItemLike[],
   value: TreeValue,
   selected: boolean,
 ): TreeValue[] {
-  return selected
-    ? [...new Set([...activeItems, value])]
-    : activeItems.filter((item) => item !== value);
+  const descendantValues = getDescendantValues(items, value);
+  const selectedValues = new Set(activeItems);
+
+  if (selected) {
+    selectedValues.add(value);
+    descendantValues.forEach((descendantValue) => {
+      selectedValues.add(descendantValue);
+    });
+  } else {
+    selectedValues.delete(value);
+    descendantValues.forEach((descendantValue) => {
+      selectedValues.delete(descendantValue);
+    });
+
+    getAncestorValues(items, value).forEach((ancestorValue) => {
+      selectedValues.delete(ancestorValue);
+    });
+  }
+
+  return normalizeTreeSelection(items, [...selectedValues]);
 }
 
 export function getDescendantValues(
@@ -42,17 +99,23 @@ export function getDescendantValues(
   return descendants;
 }
 
-export function updateDescendantSelection(
-  activeItems: TreeValue[],
+function getAncestorValues(
   items: TreeItemLike[],
-  parentValue: TreeValue,
-  selected: boolean,
+  value: TreeValue,
 ): TreeValue[] {
-  const descendantValues = getDescendantValues(items, parentValue);
+  const ancestors: TreeValue[] = [];
+  let currentValue = value;
 
-  return selected
-    ? [...new Set([...activeItems, ...descendantValues])]
-    : activeItems.filter((item) => !descendantValues.includes(item));
+  while (true) {
+    const item = items.find((candidate) => candidate.value === currentValue);
+
+    if (!item || item.parentUid === null) {
+      return ancestors;
+    }
+
+    ancestors.push(item.parentUid);
+    currentValue = item.parentUid;
+  }
 }
 
 export function updateTreeExpansion(

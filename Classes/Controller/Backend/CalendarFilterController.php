@@ -39,15 +39,6 @@ final class CalendarFilterController
             'colorSource' => $this->pageConfigurationService->getEventAppearanceConfiguration($request)['colorSource'],
             'state' => $this->filterService->getState($request, $pageId),
             'labels' => [
-                'moreActions' => $this->getLanguageLabel('filter.moreActions', 'More actions'),
-                'selectAllChildren' => $this->getLanguageLabel(
-                    'filter.selectAllChildren',
-                    'Select all nested ###name###',
-                ),
-                'deselectAllChildren' => $this->getLanguageLabel(
-                    'filter.deselectAllChildren',
-                    'Deselect all nested ###name###',
-                ),
                 'search' => $this->getLanguageLabel('filter.search', 'Enter search term'),
                 'searchNoResults' => $this->getLanguageLabel('filter.searchNoResults', 'No appointments found'),
                 'searchUntitled' => $this->getLanguageLabel('filter.searchUntitled', 'Untitled appointment'),
