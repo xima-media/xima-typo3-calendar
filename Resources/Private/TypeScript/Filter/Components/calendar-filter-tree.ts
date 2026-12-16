@@ -1,11 +1,9 @@
 import {html, LitElement, nothing} from 'lit';
 import {
-  updateDescendantSelection,
   updateTreeExpansion,
   updateTreeSelection,
   type TreeValue,
 } from './tree-utils';
-import type {CalendarFilterLabels} from '../calendar-filter-state';
 
 export type {TreeValue} from './tree-utils';
 
@@ -27,57 +25,29 @@ export type TreeCalendarFilterItem = {
 export class CalendarFilterTree extends LitElement {
   static properties = {
     identifier: {attribute: false},
-    treeTitle: {attribute: false},
-    actionLabels: {attribute: false},
     items: {attribute: false},
     activeItems: {attribute: false},
     expandedItems: {attribute: false},
   };
 
   public identifier = '';
-  public treeTitle = '';
-  public actionLabels: CalendarFilterLabels | null = null;
   public items: TreeCalendarFilterItem[] = [];
   public activeItems: TreeValue[] = [];
   public expandedItems: Record<TreeValue, boolean> = {};
-  private openActionValue: TreeValue | null = null;
 
   public createRenderRoot(): HTMLElement {
     return this;
   }
 
   public render() {
-    const moreActionsLabel = this.getLanguageLabel(
-      'filter.moreActions',
-      'More actions',
-    );
-    const selectAllChildrenLabel = this.getLanguageLabel(
-      'filter.selectAllChildren',
-      'Select all nested ###name###',
-    );
-    const deselectAllChildrenLabel = this.getLanguageLabel(
-      'filter.deselectAllChildren',
-      'Deselect all nested ###name###',
-    );
-
     return html`
       <div class="xima-calendar-filter__tree">
-        ${this.renderTreeNodes(
-          null,
-          moreActionsLabel,
-          selectAllChildrenLabel,
-          deselectAllChildrenLabel,
-        )}
+        ${this.renderTreeNodes(null)}
       </div>
     `;
   }
 
-  private renderTreeNodes(
-    parentUid: TreeValue | null,
-    moreActionsLabel: string,
-    selectAllChildrenLabel: string,
-    deselectAllChildrenLabel: string,
-  ): unknown [] {
+  private renderTreeNodes(parentUid: TreeValue | null): unknown [] {
     const items = this.items.filter(
       (item) => item.parentUid === parentUid,
     );
@@ -136,65 +106,12 @@ export class CalendarFilterTree extends LitElement {
       </span>
             </label>
 
-            ${hasChildren
-              ? html`
-                <div class="xima-calendar-filter__tree-actions">
-                  <button
-                    type="button"
-                    class="xima-calendar-filter__tree-actions-toggle"
-                    aria-label=${moreActionsLabel}
-                    aria-haspopup="menu"
-                    aria-expanded=${this.openActionValue === item.value}
-                    title=${moreActionsLabel}
-                    @click=${(event: Event) => {
-                      event.stopPropagation();
-                      this.toggleActionMenu(item.value);
-                    }}
-                  >
-                    <span aria-hidden="true"></span>
-                    <span aria-hidden="true"></span>
-                    <span aria-hidden="true"></span>
-                  </button>
-
-                  ${this.openActionValue === item.value
-                    ? html`
-                      <div
-                        class="xima-calendar-filter__tree-actions-menu"
-                        role="menu"
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          @click=${(event: Event) => {
-                            event.stopPropagation();
-                            this.handleDescendantSelection(item.value, true);
-                          }}
-                        >${selectAllChildrenLabel}</button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          @click=${(event: Event) => {
-                            event.stopPropagation();
-                            this.handleDescendantSelection(item.value, false);
-                          }}
-                        >${deselectAllChildrenLabel}</button>
-                      </div>
-                    `
-                    : nothing}
-                </div>
-              `
-              : nothing}
           </div>
 
           ${hasChildren && isExpanded
             ? html`
               <div class="xima-calendar-filter__tree-children">
-                ${this.renderTreeNodes(
-                  item.value,
-                  moreActionsLabel,
-                  selectAllChildrenLabel,
-                  deselectAllChildrenLabel,
-                )}
+                ${this.renderTreeNodes(item.value)}
               </div>
             `
             : nothing}
@@ -203,54 +120,16 @@ export class CalendarFilterTree extends LitElement {
     })
   }
 
-  private getLanguageLabel(
-    key: string,
-    fallback: string,
-  ): string {
-    const actionKey = key.replace('filter.', '') as keyof CalendarFilterLabels;
-    const label = this.actionLabels?.[actionKey] ?? fallback;
-
-    return label.replace('###name###', this.treeTitle);
-  }
-
   private handleSelectionChange(
     value: TreeValue,
     selected: boolean
   ): void {
     this.activeItems = updateTreeSelection(
       this.activeItems,
-      value,
-      selected,
-    );
-
-    this.dispatchEvent(
-      new CustomEvent<TreeStateChangePayload>('tree-state-change', {
-        detail: {
-          identifier: this.identifier,
-          activeItems: this.activeItems,
-          expandedItems: this.expandedItems,
-        },
-        bubbles: true,
-      })
-    );
-  }
-
-  private toggleActionMenu(value: TreeValue): void {
-    this.openActionValue = this.openActionValue === value ? null : value;
-    this.requestUpdate();
-  }
-
-  private handleDescendantSelection(
-    value: TreeValue,
-    selected: boolean,
-  ): void {
-    this.activeItems = updateDescendantSelection(
-      this.activeItems,
       this.items,
       value,
       selected,
     );
-    this.openActionValue = null;
 
     this.dispatchEvent(
       new CustomEvent<TreeStateChangePayload>('tree-state-change', {

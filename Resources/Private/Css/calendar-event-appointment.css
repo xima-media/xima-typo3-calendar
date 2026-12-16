@@ -1,4 +1,7 @@
 #xima-calendar-mount {
+    --xima-calendar-hover-inline-offset: 5px;
+    --xima-calendar-hover-inline-size: 10px;
+
     /* The body draws the event and takes the hover effect; the event stays a fixed hit target. */
     .ec-event {
         --xima-event-color: var(--ec-event-bg-color);
@@ -36,13 +39,13 @@
         transform-origin: center;
     }
 
-    .ec-day-grid .ec-event:not(.ec-preview):not(.ec-pointer):not(.xima-calendar-list__multi-day-event):is(:hover, :focus-visible) .ec-event-body,
-    .ec-time-grid .ec-all-day .ec-event:not(.ec-preview):not(.ec-pointer):is(:hover, :focus-visible) .ec-event-body {
-        scale: .96 .9;
+    .ec-event:not(.ec-preview):not(.ec-pointer):is(:hover, :focus-visible) {
+        z-index: 2;
     }
 
-    .ec-time-grid .ec-body .ec-event:not(.ec-preview):not(.ec-pointer):is(:hover, :focus-visible) .ec-event-body {
-        scale: .96 .97;
+    .ec-event:not(.ec-preview):not(.ec-pointer):is(:hover, :focus-visible) .ec-event-body {
+        inline-size: calc(100% - var(--xima-calendar-hover-inline-size));
+        margin-inline: var(--xima-calendar-hover-inline-offset);
     }
 
     .ec-event.xima-calendar-event--search-target .ec-event-body {
@@ -143,7 +146,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
     #xima-calendar-mount .ec-event:not(.ec-preview):not(.ec-pointer) .ec-event-body {
-        transition: scale 120ms ease;
+        transition:
+            inline-size 120ms ease,
+            margin-inline-start 120ms ease,
+            margin-inline-end 120ms ease;
     }
 
     #xima-calendar-mount .ec-event.xima-calendar-event--search-target .ec-event-body {

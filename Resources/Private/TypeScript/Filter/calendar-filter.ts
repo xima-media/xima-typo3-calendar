@@ -14,6 +14,7 @@ import {
   updateCheckboxListState,
   updateTreeState,
 } from './Services/calendar-filter-state-manager';
+import {normalizeTreeSelection} from './Components/tree-utils';
 
 import type {
   CalendarFilter,
@@ -151,8 +152,6 @@ export class CalendarFilterElement extends LitElement {
 
           <xima-calendar-filter-tree
             .identifier=${tree.identifier}
-            .treeTitle=${tree.title}
-            .actionLabels=${this.filterLabels}
             .items=${items}
             .activeItems=${treeState.activeItems}
             .expandedItems=${treeState.expandedItems}
@@ -232,7 +231,7 @@ export class CalendarFilterElement extends LitElement {
       this.locale = data.locale;
       this.appointmentSearchUrl = data.appointmentSearchUrl;
       this.colorSource = data.colorSource;
-      this.filterState = data.state;
+      this.filterState = this.normalizeTreeSelections(data.state, data.filters);
       this.filterLabels = data.labels;
       this.publishFilterConfiguration();
       this.publishFilterState();
@@ -242,6 +241,34 @@ export class CalendarFilterElement extends LitElement {
     }
 
     this.requestUpdate();
+  }
+
+  private normalizeTreeSelections(
+    state: CalendarFilterState,
+    filters: CalendarFilterConfiguration,
+  ): CalendarFilterState {
+    const trees = Object.fromEntries(
+      Object.entries(state.trees).map(([identifier, treeState]) => {
+        const filter = filters[identifier];
+
+        if (!filter || filter.type !== 'tree') {
+          return [identifier, treeState];
+        }
+
+        return [identifier, {
+          ...treeState,
+          activeItems: normalizeTreeSelection(
+            filter.items,
+            treeState.activeItems,
+          ),
+        }];
+      }),
+    );
+
+    return {
+      ...state,
+      trees,
+    };
   }
 
   private handleCheckboxListChange(

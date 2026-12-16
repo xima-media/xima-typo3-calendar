@@ -65,9 +65,6 @@ export type CalendarFilterResponse = {
 };
 
 export type CalendarFilterLabels = {
-  moreActions: string;
-  selectAllChildren: string;
-  deselectAllChildren: string;
   search: string;
   searchNoResults: string;
   searchUntitled: string;
